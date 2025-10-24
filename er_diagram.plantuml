@@ -1,0 +1,257 @@
+@startuml LinkedIn Content Automation ER Diagram
+
+!define TABLE entity
+!define PK <<PK>>
+!define FK <<FK>>
+!define INDEX <<INDEX>>
+
+entity "raw_content" as raw_content {
+  * id : UUID PK
+  --
+  * source : VARCHAR(50)
+  * title : VARCHAR(500)
+  * content : TEXT
+  * url : VARCHAR(1000)
+  * author : VARCHAR(100)
+  * published_at : TIMESTAMP
+  * scraped_at : TIMESTAMP
+  * engagement_score : INTEGER
+  * comments_count : INTEGER
+  * shares_count : INTEGER
+  * awards_count : INTEGER
+  * raw_data : JSONB
+  * analyzed : BOOLEAN DEFAULT FALSE
+  --
+  INDEX idx_raw_content_source
+  INDEX idx_raw_content_scraped_at
+  INDEX idx_raw_content_analyzed
+  INDEX idx_raw_content_engagement_score
+}
+
+entity "ai_analysis" as ai_analysis {
+  * id : UUID PK
+  * content_id : UUID FK
+  --
+  * viral_potential : DECIMAL(3,1)
+  * engagement_trigger : DECIMAL(3,1)
+  * controversy_level : DECIMAL(3,1)
+  * actionability : DECIMAL(3,1)
+  * emotional_impact : DECIMAL(3,1)
+  * career_relevance : DECIMAL(3,1)
+  * timeliness : DECIMAL(3,1)
+  * credibility : DECIMAL(3,1)
+  * uniqueness : DECIMAL(3,1)
+  * shareability : DECIMAL(3,1)
+  * comment_worthiness : DECIMAL(3,1)
+  * dm_trigger : DECIMAL(3,1)
+  * final_score : DECIMAL(5,2)
+  * viral_hooks : JSONB
+  * linkedin_post_draft : TEXT
+  * engagement_question : TEXT
+  * target_audience : VARCHAR(200)
+  * best_posting_time : VARCHAR(20)
+  * analyzed_at : TIMESTAMP
+  * passed_quality_gate : BOOLEAN
+  --
+  INDEX idx_ai_analysis_final_score
+  INDEX idx_ai_analysis_quality_gate
+  INDEX idx_ai_analysis_analyzed_at
+  UNIQUE idx_ai_analysis_content_id
+}
+
+entity "selected_posts" as selected_posts {
+  * id : UUID PK
+  * analysis_id : UUID FK
+  --
+  * selected_for_date : DATE
+  * selection_score : DECIMAL(5,2)
+  * selection_reason : TEXT
+  * backup_posts : JSONB
+  * verified_at : TIMESTAMP
+  * human_approved : BOOLEAN DEFAULT TRUE
+  * posted : BOOLEAN DEFAULT FALSE
+  --
+  INDEX idx_selected_posts_date
+  INDEX idx_selected_posts_posted
+  UNIQUE idx_selected_posts_date_unique
+}
+
+entity "posted_history" as posted_history {
+  * id : UUID PK
+  * selected_post_id : UUID FK
+  --
+  * linkedin_post_id : VARCHAR(100)
+  * posted_at : TIMESTAMP
+  * post_text : TEXT
+  * hook_used : VARCHAR(500)
+  * predicted_performance : JSONB
+  * source_url : VARCHAR(1000)
+  * status : VARCHAR(20) DEFAULT 'published'
+  --
+  INDEX idx_posted_history_posted_at
+  INDEX idx_posted_history_linkedin_id
+  UNIQUE idx_posted_history_linkedin_id_unique
+}
+
+entity "performance_metrics" as performance_metrics {
+  * id : UUID PK
+  * post_id : UUID FK
+  --
+  * checked_at : TIMESTAMP
+  * hours_since_post : INTEGER
+  * impressions : INTEGER
+  * reactions : INTEGER
+  * comments : INTEGER
+  * shares : INTEGER
+  * engagement_rate : DECIMAL(5,2)
+  * profile_views_spike : INTEGER DEFAULT 0
+  * connection_requests : INTEGER DEFAULT 0
+  --
+  INDEX idx_performance_metrics_post_id
+  INDEX idx_performance_metrics_checked_at
+  INDEX idx_performance_metrics_hours_since
+  UNIQUE idx_performance_metrics_post_time
+}
+
+entity "learning_insights" as learning_insights {
+  * id : UUID PK
+  --
+  * insight_type : VARCHAR(50)
+  * insight_text : TEXT
+  * confidence_score : DECIMAL(5,2)
+  * based_on_posts_count : INTEGER
+  * weight_adjustment : DECIMAL(4,3)
+  * created_at : TIMESTAMP
+  * active : BOOLEAN DEFAULT TRUE
+  --
+  INDEX idx_learning_insights_type
+  INDEX idx_learning_insights_active
+  INDEX idx_learning_insights_confidence
+}
+
+entity "opportunities" as opportunities {
+  * id : UUID PK
+  * post_id : UUID FK
+  --
+  * commenter_name : VARCHAR(100)
+  * comment_text : TEXT
+  * opportunity_type : VARCHAR(50)
+  * confidence_score : DECIMAL(5,2)
+  * flagged_at : TIMESTAMP
+  * responded : BOOLEAN DEFAULT FALSE
+  * outcome : VARCHAR(100)
+  --
+  INDEX idx_opportunities_post_id
+  INDEX idx_opportunities_flagged_at
+  INDEX idx_opportunities_responded
+  INDEX idx_opportunities_type
+}
+
+entity "system_logs" as system_logs {
+  * id : UUID PK
+  --
+  * timestamp : TIMESTAMP
+  * level : VARCHAR(10)
+  * service : VARCHAR(50)
+  * message : TEXT
+  * details : JSONB
+  * error_code : VARCHAR(20)
+  --
+  INDEX idx_system_logs_timestamp
+  INDEX idx_system_logs_level
+  INDEX idx_system_logs_service
+  PARTITION BY RANGE (timestamp)
+}
+
+' Relationships
+raw_content ||--|| ai_analysis : "content_id -> id"
+ai_analysis ||--o| selected_posts : "analysis_id -> id"
+selected_posts ||--|| posted_history : "selected_post_id -> id"
+posted_history ||--o{ performance_metrics : "post_id -> id"
+posted_history ||--o{ opportunities : "post_id -> id"
+
+' Additional constraints and triggers
+note top of raw_content
+  CONSTRAINTS:
+  - CHECK (engagement_score >= 0)
+  - CHECK (published_at <= scraped_at)
+  - CHECK (source IN ('Reddit', 'News', 'Twitter', 'HackerNews', 'ProductHunt'))
+  
+  TRIGGERS:
+  - auto_update_analyzed_flag()
+  - content_retention_cleanup()
+end note
+
+note top of ai_analysis
+  CONSTRAINTS:
+  - CHECK (viral_potential BETWEEN 0 AND 10)
+  - CHECK (final_score BETWEEN 0 AND 100)
+  - CHECK (all dimension scores BETWEEN 0 AND 10)
+  
+  TRIGGERS:
+  - auto_calculate_final_score()
+  - quality_gate_validation()
+end note
+
+note top of selected_posts
+  CONSTRAINTS:
+  - CHECK (selection_score >= 0)
+  - UNIQUE constraint on selected_for_date
+  
+  TRIGGERS:
+  - prevent_duplicate_selection()
+  - backup_posts_validation()
+end note
+
+note top of posted_history
+  CONSTRAINTS:
+  - CHECK (status IN ('published', 'failed', 'deleted'))
+  - CHECK (posted_at IS NOT NULL)
+  
+  TRIGGERS:
+  - update_selection_posted_flag()
+  - track_posting_metrics()
+end note
+
+note top of performance_metrics
+  CONSTRAINTS:
+  - CHECK (hours_since_post >= 0)
+  - CHECK (engagement_rate >= 0)
+  - UNIQUE on (post_id, hours_since_post)
+  
+  PARTITIONING:
+  - Monthly partitions for performance
+  - Automatic partition creation
+end note
+
+note top of learning_insights
+  CONSTRAINTS:
+  - CHECK (confidence_score BETWEEN 0 AND 100)
+  - CHECK (based_on_posts_count > 0)
+  
+  TRIGGERS:
+  - deactivate_conflicting_insights()
+  - confidence_threshold_validation()
+end note
+
+note top of opportunities
+  CONSTRAINTS:
+  - CHECK (confidence_score BETWEEN 0 AND 100)
+  - CHECK (opportunity_type IN ('job_inquiry', 'collaboration', 'speaking', 'consulting'))
+  
+  TRIGGERS:
+  - auto_response_generation()
+  - opportunity_scoring_update()
+end note
+
+note top of system_logs
+  PARTITIONING:
+  - Daily partitions by timestamp
+  - 90-day retention policy
+  - Automatic cleanup job
+  
+  CONSTRAINTS:
+  - CHECK (level IN ('DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'))
+end note
+
+@enduml

@@ -1,0 +1,366 @@
+@startuml LinkedIn Content Automation Sequence Diagram
+
+actor User
+participant "Dashboard UI" as UI
+participant "FastAPI Gateway" as API
+participant "Content Aggregator" as Aggregator
+participant "AI Analyzer" as AI
+participant "Selection Engine" as Selector
+participant "LinkedIn Publisher" as Publisher
+participant "Performance Tracker" as Tracker
+participant "PostgreSQL DB" as DB
+participant "Redis Cache" as Cache
+participant "Celery Worker" as Worker
+participant "LinkedIn API" as LinkedInAPI
+participant "Gemini API" as GeminiAPI
+
+== Content Aggregation Flow (Every 3 Hours) ==
+
+Worker -> Aggregator: Execute scraping task
+activate Aggregator
+
+Aggregator -> Reddit: GET /r/artificial/hot.json
+note right
+    Input: {
+        "limit": 25,
+        "time": "day"
+    }
+end note
+Reddit --> Aggregator: Return posts data
+note right
+    Output: {
+        "data": {
+            "children": [{
+                "data": {
+                    "title": "string",
+                    "selftext": "string",
+                    "url": "string",
+                    "score": 1250,
+                    "num_comments": 89,
+                    "created_utc": 1640995200
+                }
+            }]
+        }
+    }
+end note
+
+Aggregator -> NewsAPI: GET /everything
+note right
+    Input: {
+        "q": "artificial intelligence",
+        "sortBy": "publishedAt",
+        "pageSize": 20
+    }
+end note
+NewsAPI --> Aggregator: Return articles
+note right
+    Output: {
+        "articles": [{
+            "title": "string",
+            "description": "string",
+            "url": "string",
+            "publishedAt": "2024-01-15T10:30:00Z",
+            "source": {"name": "TechCrunch"}
+        }]
+    }
+end note
+
+Aggregator -> DB: INSERT INTO raw_content
+note right
+    Input: {
+        "source": "Reddit",
+        "title": "AI breakthrough in...",
+        "content": "Full article text...",
+        "url": "https://reddit.com/...",
+        "author": "username",
+        "published_at": "2024-01-15T10:30:00Z",
+        "engagement_score": 1250,
+        "comments_count": 89
+    }
+end note
+DB --> Aggregator: Return content_id
+note right
+    Output: {
+        "content_id": "uuid-string",
+        "created": true
+    }
+end note
+
+deactivate Aggregator
+
+== AI Analysis Pipeline (Post-Scraping) ==
+
+Worker -> AI: Analyze new content
+activate AI
+
+AI -> DB: SELECT * FROM raw_content WHERE analyzed = false
+DB --> AI: Return unanalyzed content
+note right
+    Output: [{
+        "id": "uuid",
+        "title": "string",
+        "content": "string",
+        "source": "Reddit",
+        "engagement_score": 1250
+    }]
+end note
+
+AI -> GeminiAPI: POST /v1/models/gemini-2.0-flash:generateContent
+note right
+    Input: {
+        "contents": [{
+            "parts": [{
+                "text": "Analyze this content: {title}\n{content}\nRate on 12 dimensions..."
+            }]
+        }],
+        "generationConfig": {
+            "temperature": 0.1,
+            "maxOutputTokens": 2048
+        }
+    }
+end note
+GeminiAPI --> AI: Return analysis
+note right
+    Output: {
+        "candidates": [{
+            "content": {
+                "parts": [{
+                    "text": "{\n\"viral_potential\": 8.5,\n\"engagement_trigger\": 7.2,\n\"linkedin_post_draft\": \"Hook text...\"\n}"
+                }]
+            }
+        }]
+    }
+end note
+
+AI -> DB: INSERT INTO ai_analysis
+note right
+    Input: {
+        "content_id": "uuid",
+        "viral_potential": 8.5,
+        "engagement_trigger": 7.2,
+        "controversy_level": 6.1,
+        "final_score": 87.3,
+        "linkedin_post_draft": "Generated post text...",
+        "passed_quality_gate": true
+    }
+end note
+DB --> AI: Confirm insertion
+
+deactivate AI
+
+== Daily Selection Process (10:00 AM) ==
+
+Worker -> Selector: Execute daily selection
+activate Selector
+
+Selector -> DB: SELECT * FROM ai_analysis WHERE passed_quality_gate = true AND analyzed_at > NOW() - INTERVAL '24 hours'
+DB --> Selector: Return candidates
+note right
+    Output: [{
+        "id": "uuid",
+        "final_score": 87.3,
+        "dm_trigger": 8.1,
+        "viral_potential": 8.5,
+        "linkedin_post_draft": "Post content..."
+    }]
+end note
+
+Selector -> DB: SELECT * FROM posted_history WHERE posted_at > NOW() - INTERVAL '7 days'
+DB --> Selector: Return recent posts for diversity check
+
+Selector -> Cache: GET learning_weights
+Cache --> Selector: Return current weights
+note right
+    Output: {
+        "prediction_content_boost": 1.15,
+        "morning_time_preference": 1.1,
+        "controversy_sweet_spot": [6.0, 7.0]
+    }
+end note
+
+Selector -> DB: INSERT INTO selected_posts
+note right
+    Input: {
+        "analysis_id": "best-candidate-uuid",
+        "selected_for_date": "2024-01-15",
+        "selection_score": 94.7,
+        "selection_reason": "High viral potential + DM trigger + learning boost",
+        "backup_posts": ["uuid1", "uuid2"]
+    }
+end note
+DB --> Selector: Confirm selection
+
+deactivate Selector
+
+== LinkedIn Publishing (11:00 AM) ==
+
+Worker -> Publisher: Execute posting task
+activate Publisher
+
+Publisher -> DB: SELECT * FROM selected_posts WHERE selected_for_date = CURRENT_DATE AND posted = false
+DB --> Publisher: Return today's selected post
+
+Publisher -> LinkedInAPI: POST /oauth/v2/accessToken (refresh token)
+LinkedInAPI --> Publisher: Return access token
+note right
+    Output: {
+        "access_token": "token-string",
+        "expires_in": 5184000
+    }
+end note
+
+Publisher -> LinkedInAPI: POST /v2/ugcPosts
+note right
+    Input: {
+        "author": "urn:li:person:user-id",
+        "lifecycleState": "PUBLISHED",
+        "specificContent": {
+            "com.linkedin.ugc.ShareContent": {
+                "shareCommentary": {
+                    "text": "Generated LinkedIn post content..."
+                },
+                "shareMediaCategory": "NONE"
+            }
+        },
+        "visibility": {
+            "com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC"
+        }
+    }
+end note
+LinkedInAPI --> Publisher: Return post details
+note right
+    Output: {
+        "id": "urn:li:ugcPost:linkedin-post-id",
+        "lifecycleState": "PUBLISHED",
+        "created": {
+            "time": 1640995200000
+        }
+    }
+end note
+
+Publisher -> DB: INSERT INTO posted_history
+note right
+    Input: {
+        "selected_post_id": "uuid",
+        "linkedin_post_id": "linkedin-post-id",
+        "posted_at": "2024-01-15T11:00:00Z",
+        "post_text": "Actual posted content...",
+        "status": "published"
+    }
+end note
+
+Publisher -> DB: UPDATE selected_posts SET posted = true
+
+deactivate Publisher
+
+== Performance Tracking (Every 2 Hours) ==
+
+Worker -> Tracker: Track post performance
+activate Tracker
+
+Tracker -> DB: SELECT * FROM posted_history WHERE posted_at > NOW() - INTERVAL '72 hours'
+DB --> Tracker: Return recent posts to track
+
+Tracker -> LinkedInAPI: GET /v2/shares/{post-id}/statistics
+LinkedInAPI --> Tracker: Return engagement metrics
+note right
+    Output: {
+        "impressionCount": 15420,
+        "likeCount": 234,
+        "commentCount": 45,
+        "shareCount": 23,
+        "clickCount": 156
+    }
+end note
+
+Tracker -> DB: INSERT INTO performance_metrics
+note right
+    Input: {
+        "post_id": "uuid",
+        "checked_at": "2024-01-15T13:00:00Z",
+        "hours_since_post": 2,
+        "impressions": 15420,
+        "reactions": 234,
+        "comments": 45,
+        "shares": 23,
+        "engagement_rate": 1.96
+    }
+end note
+
+deactivate Tracker
+
+== Learning Algorithm (Daily 11:00 PM) ==
+
+Worker -> Tracker: Execute learning analysis
+activate Tracker
+
+Tracker -> DB: SELECT * FROM performance_metrics pm JOIN posted_history ph ON pm.post_id = ph.id WHERE ph.posted_at > NOW() - INTERVAL '7 days'
+DB --> Tracker: Return week's performance data
+
+Tracker -> Tracker: Calculate performance patterns
+note right
+    Analysis:
+    - Posts with statistical hooks: 2.3x engagement
+    - Morning posts (9-11 AM): 1.4x better performance
+    - Controversy level 6-7: Optimal comment generation
+end note
+
+Tracker -> DB: INSERT INTO learning_insights
+note right
+    Input: {
+        "insight_type": "hook_performance",
+        "insight_text": "Statistical hooks generate 2.3x more engagement",
+        "confidence_score": 85.2,
+        "based_on_posts_count": 14,
+        "weight_adjustment": 0.15
+    }
+end note
+
+Tracker -> Cache: SET learning_weights (updated weights)
+note right
+    Input: {
+        "statistical_hook_boost": 1.23,
+        "morning_posting_boost": 1.14,
+        "controversy_optimal_range": [6.0, 7.0]
+    }
+end note
+
+deactivate Tracker
+
+== User Dashboard Interaction ==
+
+User -> UI: Access dashboard
+UI -> API: GET /api/dashboard/overview
+API -> DB: SELECT recent performance metrics
+DB --> API: Return dashboard data
+note right
+    Output: {
+        "today_selected_post": {
+            "title": "string",
+            "predicted_score": 87.3,
+            "posting_time": "11:00 AM"
+        },
+        "recent_performance": {
+            "avg_impressions": 12500,
+            "avg_engagement_rate": 2.1,
+            "total_opportunities": 3
+        }
+    }
+end note
+API --> UI: Return formatted data
+UI --> User: Display dashboard
+
+User -> UI: Request manual override
+UI -> API: POST /api/posts/override
+note right
+    Input: {
+        "action": "select_different",
+        "backup_post_id": "uuid",
+        "reason": "Content too controversial"
+    }
+end note
+API -> DB: UPDATE selected_posts
+API --> UI: Confirm override
+UI --> User: Show success message
+
+@enduml

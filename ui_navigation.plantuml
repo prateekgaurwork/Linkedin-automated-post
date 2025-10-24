@@ -1,0 +1,177 @@
+@startuml LinkedIn Content Automation UI Navigation
+
+!define STATE state
+
+state "Dashboard Home" as Home {
+    [*] --> Home
+    Home : System Overview
+    Home : Today's Selected Post
+    Home : Performance Summary
+    Home : Quick Actions
+}
+
+state "Content Pipeline" as Pipeline {
+    Pipeline : Real-time Scraping Status
+    Pipeline : AI Analysis Queue
+    Pipeline : Top Candidates
+    Pipeline : Content Diversity Chart
+}
+
+state "Performance Analytics" as Analytics {
+    Analytics : Engagement Trends
+    Analytics : Best/Worst Posts
+    Analytics : Hook Performance
+    Analytics : Audience Insights
+}
+
+state "Opportunities" as Opportunities {
+    Opportunities : Job Inquiries
+    Opportunities : Connection Requests
+    Opportunities : Profile View Spikes
+    Opportunities : Engagement Alerts
+}
+
+state "Manual Controls" as Controls {
+    Controls : Post Override
+    Controls : Content Editor
+    Controls : System Pause
+    Controls : Emergency Stop
+}
+
+state "System Settings" as Settings {
+    Settings : Posting Schedule
+    Settings : Content Preferences
+    Settings : API Configuration
+    Settings : Safety Controls
+}
+
+' Primary Navigation (Always Available)
+Home --> Pipeline : "View Pipeline"
+Home --> Analytics : "View Analytics"
+Home --> Opportunities : "Check Opportunities"
+Home --> Controls : "Manual Override"
+Home --> Settings : "System Settings"
+
+Pipeline --> Home : "Back to Dashboard"
+Pipeline --> Analytics : "Performance Data"
+Pipeline --> Controls : "Override Selection"
+
+Analytics --> Home : "Back to Dashboard"
+Analytics --> Pipeline : "Content Details"
+Analytics --> Opportunities : "Engagement Alerts"
+
+Opportunities --> Home : "Back to Dashboard"
+Opportunities --> Analytics : "Performance Impact"
+Opportunities --> Controls : "Respond Manually"
+
+Controls --> Home : "Back to Dashboard"
+Controls --> Pipeline : "Select Different Post"
+Controls --> Settings : "Adjust Preferences"
+
+Settings --> Home : "Back to Dashboard"
+Settings --> Controls : "Test Changes"
+
+' Quick Actions from Home
+Home --> PostPreview : "Preview Today's Post"
+Home --> EmergencyPause : "Emergency Pause"
+Home --> QuickOverride : "Change Today's Post"
+
+state "Post Preview Modal" as PostPreview {
+    PostPreview : Full Post Text
+    PostPreview : Predicted Metrics
+    PostPreview : Source Article
+    PostPreview : Edit/Approve Options
+}
+
+state "Emergency Pause Modal" as EmergencyPause {
+    EmergencyPause : Immediate System Stop
+    EmergencyPause : Pause Duration Selection
+    EmergencyPause : Reason Logging
+}
+
+state "Quick Override Modal" as QuickOverride {
+    QuickOverride : Backup Post Options
+    QuickOverride : Custom Post Editor
+    QuickOverride : Schedule Adjustment
+}
+
+PostPreview --> Home : "Close/Approve"
+PostPreview --> Controls : "Edit Post"
+EmergencyPause --> Home : "Confirm Pause"
+QuickOverride --> Home : "Confirm Override"
+QuickOverride --> Controls : "Advanced Edit"
+
+' Deep Navigation Paths
+Pipeline --> ContentDetails : "View Content Details"
+Analytics --> PostDetails : "Analyze Specific Post"
+Opportunities --> OpportunityDetails : "View Opportunity"
+
+state "Content Details" as ContentDetails {
+    ContentDetails : Original Source
+    ContentDetails : AI Analysis Scores
+    ContentDetails : Generated Hooks
+    ContentDetails : Selection History
+}
+
+state "Post Performance Details" as PostDetails {
+    PostDetails : Engagement Timeline
+    PostDetails : Comment Analysis
+    PostDetails : Viral Coefficient
+    PostDetails : Learning Impact
+}
+
+state "Opportunity Details" as OpportunityDetails {
+    OpportunityDetails : Contact Information
+    OpportunityDetails : Conversation History
+    OpportunityDetails : Response Templates
+    OpportunityDetails : Follow-up Actions
+}
+
+ContentDetails --> Pipeline : "Back to Pipeline"
+ContentDetails --> Controls : "Force Select This"
+PostDetails --> Analytics : "Back to Analytics"
+PostDetails --> Opportunities : "Related Opportunities"
+OpportunityDetails --> Opportunities : "Back to Opportunities"
+OpportunityDetails --> Controls : "Manual Response"
+
+' Error States and Recovery
+Home --> ErrorState : "System Error"
+Pipeline --> ErrorState : "Scraping Failure"
+Controls --> ErrorState : "Override Failure"
+
+state "Error Recovery" as ErrorState {
+    ErrorState : Error Description
+    ErrorState : Suggested Actions
+    ErrorState : System Diagnostics
+    ErrorState : Contact Support
+}
+
+ErrorState --> Home : "Retry/Recovery"
+ErrorState --> Settings : "Fix Configuration"
+
+' Mobile/Responsive Navigation
+note right of Home
+    Mobile Navigation:
+    - Bottom tab bar for main sections
+    - Swipe gestures between tabs
+    - Pull-to-refresh on all lists
+    - Quick action floating button
+end note
+
+note right of Pipeline
+    Real-time Updates:
+    - WebSocket connection for live data
+    - Progress indicators for long operations
+    - Auto-refresh every 30 seconds
+    - Notification badges for new content
+end note
+
+note right of Controls
+    Safety Features:
+    - Confirmation dialogs for destructive actions
+    - Undo capability for recent changes
+    - Automatic backup before overrides
+    - Activity logging for audit trail
+end note
+
+@enduml

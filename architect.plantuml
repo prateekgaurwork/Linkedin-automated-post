@@ -1,0 +1,135 @@
+@startuml LinkedIn Content Automation System Architecture
+
+!define RECTANGLE class
+
+package "Frontend Layer" {
+    [React Dashboard] as dashboard
+    [Authentication UI] as auth_ui
+    [Analytics Viewer] as analytics
+    [Manual Override Panel] as override
+}
+
+package "API Gateway Layer" {
+    [FastAPI Gateway] as gateway
+    [Rate Limiter] as rate_limiter
+    [Authentication Service] as auth_service
+    [Request Router] as router
+}
+
+package "Core Services Layer" {
+    package "Content Services" {
+        [Content Aggregator] as aggregator
+        [AI Analysis Service] as ai_service
+        [Selection Engine] as selector
+        [Post Generator] as generator
+    }
+    
+    package "Publishing Services" {
+        [LinkedIn Publisher] as publisher
+        [Engagement Monitor] as monitor
+        [Comment Responder] as responder
+    }
+    
+    package "Analytics Services" {
+        [Performance Tracker] as tracker
+        [Learning Engine] as learner
+        [Opportunity Detector] as detector
+    }
+}
+
+package "Task Queue Layer" {
+    [Celery Worker Pool] as workers
+    [Redis Queue] as queue
+    [Task Scheduler] as scheduler
+}
+
+package "Data Layer" {
+    database "PostgreSQL" {
+        [raw_content] as raw_content_table
+        [ai_analysis] as ai_analysis_table
+        [selected_posts] as selected_posts_table
+        [posted_history] as posted_history_table
+        [performance_metrics] as performance_metrics_table
+        [learning_insights] as learning_insights_table
+        [opportunities] as opportunities_table
+        [system_logs] as system_logs_table
+    }
+    
+    [Redis Cache] as cache
+}
+
+package "External APIs" {
+    [LinkedIn API v2] as linkedin_api
+    [Google Gemini API] as gemini_api
+    [Reddit API] as reddit_api
+    [News APIs] as news_apis
+    [Twitter API v2] as twitter_api
+}
+
+' Frontend connections
+dashboard --> gateway
+auth_ui --> auth_service
+analytics --> gateway
+override --> gateway
+
+' API Gateway connections
+gateway --> rate_limiter
+rate_limiter --> router
+router --> auth_service
+router --> aggregator
+router --> ai_service
+router --> selector
+router --> publisher
+router --> tracker
+
+' Service connections
+aggregator --> reddit_api
+aggregator --> news_apis
+aggregator --> twitter_api
+aggregator --> raw_content_table
+
+ai_service --> gemini_api
+ai_service --> raw_content_table
+ai_service --> ai_analysis_table
+
+selector --> ai_analysis_table
+selector --> selected_posts_table
+selector --> learning_insights_table
+
+generator --> selected_posts_table
+publisher --> linkedin_api
+publisher --> posted_history_table
+
+monitor --> linkedin_api
+monitor --> performance_metrics_table
+responder --> linkedin_api
+
+tracker --> performance_metrics_table
+learner --> performance_metrics_table
+learner --> learning_insights_table
+detector --> opportunities_table
+
+' Task queue connections
+scheduler --> queue
+queue --> workers
+workers --> aggregator
+workers --> ai_service
+workers --> selector
+workers --> publisher
+workers --> monitor
+workers --> tracker
+workers --> learner
+
+' Cache connections
+cache <--> gateway
+cache <--> aggregator
+cache <--> ai_service
+cache <--> publisher
+
+' Logging
+aggregator --> system_logs_table
+ai_service --> system_logs_table
+publisher --> system_logs_table
+monitor --> system_logs_table
+
+@enduml

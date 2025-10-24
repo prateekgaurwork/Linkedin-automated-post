@@ -1,0 +1,271 @@
+@startuml LinkedIn Content Automation Class Diagram
+
+' Content Management Models
+class RawContent {
+    +id: UUID <<PK>>
+    +source: str
+    +title: str
+    +content: str
+    +url: str
+    +author: str
+    +published_at: datetime
+    +scraped_at: datetime
+    +engagement_score: int
+    +comments_count: int
+    +shares_count: int
+    +awards_count: int
+    +raw_data: JSON
+    --
+    +is_recent(): bool
+    +calculate_age_hours(): int
+    +get_engagement_metrics(): dict
+}
+
+class AIAnalysis {
+    +id: UUID <<PK>>
+    +content_id: UUID <<FK>>
+    +viral_potential: float
+    +engagement_trigger: float
+    +controversy_level: float
+    +actionability: float
+    +emotional_impact: float
+    +career_relevance: float
+    +timeliness: float
+    +credibility: float
+    +uniqueness: float
+    +shareability: float
+    +comment_worthiness: float
+    +dm_trigger: float
+    +final_score: float
+    +viral_hooks: JSON
+    +linkedin_post_draft: str
+    +engagement_question: str
+    +target_audience: str
+    +best_posting_time: str
+    +analyzed_at: datetime
+    +passed_quality_gate: bool
+    --
+    +calculate_composite_score(): float
+    +apply_bonus_multipliers(): float
+    +passes_quality_gate(): bool
+}
+
+class SelectedPost {
+    +id: UUID <<PK>>
+    +analysis_id: UUID <<FK>>
+    +selected_for_date: date
+    +selection_score: float
+    +selection_reason: str
+    +backup_posts: JSON
+    +verified_at: datetime
+    +human_approved: bool
+    +posted: bool
+    --
+    +mark_as_posted(): void
+    +get_backup_options(): List[AIAnalysis]
+}
+
+class PostedHistory {
+    +id: UUID <<PK>>
+    +selected_post_id: UUID <<FK>>
+    +linkedin_post_id: str
+    +posted_at: datetime
+    +post_text: str
+    +hook_used: str
+    +predicted_performance: JSON
+    +source_url: str
+    +status: str
+    --
+    +get_actual_performance(): dict
+    +calculate_prediction_accuracy(): float
+}
+
+class PerformanceMetrics {
+    +id: UUID <<PK>>
+    +post_id: UUID <<FK>>
+    +checked_at: datetime
+    +hours_since_post: int
+    +impressions: int
+    +reactions: int
+    +comments: int
+    +shares: int
+    +engagement_rate: float
+    +profile_views_spike: int
+    +connection_requests: int
+    --
+    +calculate_engagement_rate(): float
+    +calculate_viral_coefficient(): float
+    +is_performance_peak(): bool
+}
+
+class LearningInsight {
+    +id: UUID <<PK>>
+    +insight_type: str
+    +insight_text: str
+    +confidence_score: float
+    +based_on_posts_count: int
+    +weight_adjustment: float
+    +created_at: datetime
+    +active: bool
+    --
+    +apply_to_selection(): dict
+    +update_confidence(new_data: dict): void
+}
+
+class Opportunity {
+    +id: UUID <<PK>>
+    +post_id: UUID <<FK>>
+    +commenter_name: str
+    +comment_text: str
+    +opportunity_type: str
+    +confidence_score: float
+    +flagged_at: datetime
+    +responded: bool
+    +outcome: str
+    --
+    +classify_opportunity_type(): str
+    +generate_response(): str
+    +mark_as_responded(): void
+}
+
+class SystemLog {
+    +id: UUID <<PK>>
+    +timestamp: datetime
+    +level: str
+    +service: str
+    +message: str
+    +details: JSON
+    +error_code: str
+    --
+    +is_error(): bool
+    +get_error_context(): dict
+}
+
+' Service Classes
+interface IContentAggregator {
+    +scrape_reddit_sources(): List[RawContent]
+    +scrape_news_sources(): List[RawContent]
+    +scrape_twitter_sources(): List[RawContent]
+    +normalize_content(raw_data: dict): RawContent
+    +store_content(content: RawContent): bool
+}
+
+class RedditScraper {
+    +api_client: RedditAPI
+    +subreddit_list: List[str]
+    --
+    +authenticate(): bool
+    +fetch_hot_posts(subreddit: str, limit: int): List[dict]
+    +extract_engagement_metrics(post: dict): dict
+    +convert_to_raw_content(post: dict): RawContent
+}
+
+class NewsScraper {
+    +rss_feeds: List[str]
+    +api_clients: dict
+    --
+    +fetch_rss_feed(url: str): List[dict]
+    +fetch_news_api(query: str): List[dict]
+    +extract_article_content(url: str): str
+    +convert_to_raw_content(article: dict): RawContent
+}
+
+interface IAIAnalyzer {
+    +analyze_content(content: RawContent): AIAnalysis
+    +generate_linkedin_post(analysis: AIAnalysis): str
+    +verify_quality(post: str): dict
+    +calculate_scores(content: str): dict
+}
+
+class GeminiAnalyzer {
+    +api_client: GeminiAPI
+    +analysis_prompt: str
+    +verification_prompt: str
+    --
+    +authenticate(): bool
+    +send_analysis_request(content: str): dict
+    +parse_analysis_response(response: dict): AIAnalysis
+    +apply_quality_gates(analysis: AIAnalysis): bool
+}
+
+interface ISelectionEngine {
+    +select_daily_post(candidates: List[AIAnalysis]): SelectedPost
+    +apply_learning_weights(analysis: AIAnalysis): float
+    +ensure_content_diversity(recent_posts: List[PostedHistory]): bool
+    +get_backup_options(selected: AIAnalysis): List[AIAnalysis]
+}
+
+class AutonomousSelector {
+    +learning_weights: dict
+    +diversity_rules: dict
+    --
+    +calculate_selection_score(analysis: AIAnalysis): float
+    +check_posting_history(): List[PostedHistory]
+    +apply_diversity_filters(candidates: List[AIAnalysis]): List[AIAnalysis]
+    +rank_candidates(candidates: List[AIAnalysis]): List[AIAnalysis]
+}
+
+interface ILinkedInPublisher {
+    +authenticate_user(): bool
+    +publish_post(content: str): str
+    +get_post_metrics(post_id: str): dict
+    +get_post_comments(post_id: str): List[dict]
+    +reply_to_comment(comment_id: str, reply: str): bool
+}
+
+class LinkedInAPIClient {
+    +oauth_client: OAuth2Client
+    +access_token: str
+    +user_id: str
+    --
+    +refresh_access_token(): bool
+    +create_ugc_post(text: str): dict
+    +fetch_post_statistics(post_id: str): dict
+    +fetch_post_comments(post_id: str): List[dict]
+    +create_comment_reply(comment_id: str, text: str): dict
+}
+
+interface IPerformanceTracker {
+    +track_engagement(post: PostedHistory): void
+    +calculate_performance_metrics(post_id: str): PerformanceMetrics
+    +detect_performance_patterns(): List[LearningInsight]
+    +update_learning_weights(insights: List[LearningInsight]): void
+}
+
+class EngagementMonitor {
+    +tracking_schedule: dict
+    +performance_thresholds: dict
+    --
+    +schedule_tracking(post: PostedHistory): void
+    +collect_metrics(post_id: str): PerformanceMetrics
+    +analyze_performance_trends(): List[LearningInsight]
+    +generate_recommendations(): List[str]
+}
+
+' Relationships
+RawContent ||--|| AIAnalysis : "analyzed by"
+AIAnalysis ||--o| SelectedPost : "selected as"
+SelectedPost ||--|| PostedHistory : "published as"
+PostedHistory ||--o{ PerformanceMetrics : "tracked by"
+PerformanceMetrics }o--|| LearningInsight : "generates"
+PostedHistory ||--o{ Opportunity : "creates"
+SystemLog }o--|| RawContent : "logs"
+SystemLog }o--|| AIAnalysis : "logs"
+SystemLog }o--|| PostedHistory : "logs"
+
+IContentAggregator <|.. RedditScraper
+IContentAggregator <|.. NewsScraper
+IAIAnalyzer <|.. GeminiAnalyzer
+ISelectionEngine <|.. AutonomousSelector
+ILinkedInPublisher <|.. LinkedInAPIClient
+IPerformanceTracker <|.. EngagementMonitor
+
+RedditScraper --> RawContent : "creates"
+NewsScraper --> RawContent : "creates"
+GeminiAnalyzer --> AIAnalysis : "creates"
+AutonomousSelector --> SelectedPost : "creates"
+LinkedInAPIClient --> PostedHistory : "creates"
+EngagementMonitor --> PerformanceMetrics : "creates"
+EngagementMonitor --> LearningInsight : "creates"
+
+@enduml
